@@ -29,6 +29,8 @@ def inject_page(url: str, page_num: int) -> str:
     (the segment matching k?\\d*c\\d+), preserving any extra path components
     (e.g. anzeige:angebote, preis::N) that appear before it:
       /s-autos/anzeige:angebote/preis::15000/seite:2/c216+...
+    With a path keyword (filter segment starts with k) it goes before the keyword:
+      /s-autos/volkswagen/seite:2/klima/k0c216+...
     Generic search URLs (no filter segment): s-seite:N appended before the query string.
     """
     from urllib.parse import unquote, urlparse, urlunparse
@@ -49,8 +51,18 @@ def inject_page(url: str, page_num: int) -> str:
             None,
         )
         if filter_idx is not None:
-            # Insert seite:N directly before the filter segment
-            segments.insert(filter_idx, f"seite:{page_num}")
+            insert_idx = filter_idx
+            # A "k…" filter segment (e.g. k0c216) means the URL carries a
+            # path keyword right before it: /s-autos/volkswagen/klima/k0c216.
+            # Kleinanzeigen expects the page before that keyword
+            # (/seite:2/klima/k0c216); after it, page 2+ comes back empty.
+            if (
+                segments[filter_idx].startswith("k")
+                and filter_idx >= 2
+                and ":" not in segments[filter_idx - 1]
+            ):
+                insert_idx = filter_idx - 1
+            segments.insert(insert_idx, f"seite:{page_num}")
         else:
             # Generic search: append s-seite:N before query string
             segments.append(f"s-seite:{page_num}")
