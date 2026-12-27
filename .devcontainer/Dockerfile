@@ -38,6 +38,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates curl \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Docker Desktop bind mounts belong to root, so git rejects the workspace for the non-root user.
+# A Windows checkout has CRLF files; autocrlf=input keeps them from all showing as modified.
+# Set system-wide: a ~/.gitconfig in the image would stop VS Code from copying the host's one.
+RUN git config --system --add safe.directory '*' \
+ && git config --system core.autocrlf input
+
 # Python dependencies, including the dev group, exactly as locked.
 WORKDIR /tmp/deps
 COPY pyproject.toml uv.lock ./
